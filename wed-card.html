@@ -51,6 +51,7 @@ button.go:disabled{opacity:.6}
 .drow .lb,.ditem .lb{flex:1;font-weight:600}
 .drow .st,.ditem .st{font-size:14px;color:var(--muted)}
 .drow .st.ok,.ditem .st.ok{color:var(--ok)}
+.later{font:inherit;font-size:14px;border:1px dashed var(--line);color:var(--muted);background:transparent;border-radius:999px;padding:6px 12px;min-height:38px;cursor:pointer;white-space:nowrap}
 .pick{font:inherit;font-size:15px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:6px 14px;min-height:38px;cursor:pointer;white-space:nowrap}
 .pick:disabled{opacity:.5}
 .del{font:inherit;font-size:14px;border:0;background:transparent;color:var(--warn);cursor:pointer;padding:6px}
@@ -357,12 +358,18 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
 
   // 外觀照片
   function md(t){ var d = new Date(+t); return (d.getMonth() + 1) + '/' + d.getDate(); }
+  /* 2026-12-05 Nicole：上傳照片／檔案可以選「稍後上傳」，先送出資料，之後再從表單補，檔案沒準備好也不用重填 */
+  var LATER = {};
+  var LATER_LB = { car: '外觀照片', ins: '保險單', deco: '車頭彩照片' };
+  function laterRow(k){ return '<div class="ditem"><span class="lb">' + LATER_LB[k] + '</span><span class="st">稍後上傳，先送出資料</span><button type="button" class="later" data-later="' + k + '">改成現在上傳</button></div>'; }
+  function pickRow(k, n, max, lb, acc, pl){ return LATER[k] && !n ? laterRow(k) : '<div class="ditem"><span class="lb">' + (n ? (k === 'ins' ? '再加一個' : '再加一張') : lb) + '</span><span class="st">' + n + ' / ' + max + '</span><label class="pick"><input type="file" accept="' + acc + '" data-up="' + k + '" hidden>' + pl + '</label>' + (n ? '' : '<button type="button" class="later" data-later="' + k + '">稍後上傳</button>') + '</div>'; }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-later]'); if (!b) return; var k = b.getAttribute('data-later'); LATER[k] = !LATER[k]; renderPhotos(); renderDeco(); });
   function renderPhotos(){
     $('photos').innerHTML = photos.map(function(p, i){ return '<div class="ditem"><span class="lb">外觀照片 ' + (i + 1) + '</span><span class="st ok">✓ ' + md(p.at) + '</span><button type="button" class="del" data-del="' + p.id + '">刪除</button></div>'; }).join('') +
-      (photos.length < 3 ? '<div class="ditem"><span class="lb">' + (photos.length ? '再加一張' : '外觀照片') + '</span><span class="st">' + photos.length + ' / 3</span><label class="pick"><input type="file" accept="image/*" data-up="car" hidden>拍照／選照片</label></div>' : '');
+      (photos.length < 3 ? pickRow('car', photos.length, 3, '外觀照片', 'image/*', '拍照／選照片') : '');
     if (photos.length) $('e-photos').textContent = '';
     $('insBox').innerHTML = ins.map(function(p, i){ return '<div class="ditem"><span class="lb">保險單 ' + (i + 1) + '</span><span class="st ok">✓ ' + md(p.at) + '</span><button type="button" class="del" data-del="' + p.id + '" data-kind="ins">刪除</button></div>'; }).join('') +
-      (ins.length < 5 ? '<div class="ditem"><span class="lb">' + (ins.length ? '再加一個' : '保險單') + '</span><span class="st">' + ins.length + ' / 5</span><label class="pick"><input type="file" accept="image/*,application/pdf" data-up="ins" hidden>拍照／選檔</label></div>' : '');
+      (ins.length < 5 ? pickRow('ins', ins.length, 5, '保險單', 'image/*,application/pdf', '拍照／選檔') : '');
     if (ins.length) $('e-ins').textContent = '';
   }
   function curCar(){ return cars.filter(function(c){ return c.cid === cid; })[0] || null; }
@@ -371,7 +378,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     var f = $('decoField'); if (!f) return; var d = deco || [];
     f.hidden = !decoNeed();
     $('decoBox').innerHTML = d.map(function(p, i){ return '<div class="ditem"><span class="lb">車頭彩 ' + (i + 1) + '</span><span class="st ok">✓ ' + md(p.at) + '</span><button type="button" class="del" data-del="' + p.id + '" data-kind="deco">刪除</button></div>'; }).join('') +
-      (d.length < 5 ? '<div class="ditem"><span class="lb">' + (d.length ? '再加一張' : '車頭彩照片') + '</span><span class="st">' + d.length + ' / 5</span><label class="pick"><input type="file" accept="image/*" data-up="deco" hidden>拍照／選照片</label></div>' : '');
+      (d.length < 5 ? pickRow('deco', d.length, 5, '車頭彩照片', 'image/*', '拍照／選照片') : '');
     if (d.length) $('e-deco').textContent = '';
   }
   function setFiles(j){ if (j && j.person && j.person.deco) deco = j.person.deco; renderDeco(); if (j && j.cars) cars = j.cars; var c = curCar(); photos = (c && c.photos) || []; ins = (c && c.ins) || []; renderPhotos(); renderCarPick(); }
