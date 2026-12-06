@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         好好禮車｜TimeTree 2768 自動同步（Vincent 機場單）＋官方帳號人工回覆偵測
 // @namespace    https://nicoletai-cloud.github.io/
-// @version      1.4
-// @description  開著 TimeTree 2768 分頁，每 3 分鐘向好好禮車系統拿「Vincent 已確認接案」的機場／接送／包車趟次，自動新增或更新到 2768；改派或取消的會標成【已改派】（不刪除）。
+// @version      1.5
+// @description  開著 TimeTree 2768 分頁，每 3 分鐘向好好禮車系統拿「Vincent 已確認接案」的機場／接送／包車趟次，自動新增或更新到 2768；改派或取消的會標成【已改派】（不刪除）。1.5：順便把 TimeTree「好好禮車」行事曆未來的單送給系統，系統沒有的自動建草稿訂單。
 // @match        https://timetreeapp.com/*
 // @match        https://chat.line.biz/*
 // @match        https://nicoletai-cloud.github.io/nice-wedding-procession/*
@@ -19,7 +19,7 @@
   // 2026-11-01 同一台電腦裝了兩份這個小程式時，只讓先跑的那一份動作（避免 TimeTree 重複新增）
   if (document.documentElement.getAttribute('data-nwc-tt')) return; document.documentElement.setAttribute('data-nwc-tt', '1');
   var URL = 'https://script.google.com/macros/s/AKfycbwoKk13j5YOtkA5cTh3FtvECekYm0uMBPsid1H--kB7bhUVpDFvSnSA0iTzCfc8IT11_Q/exec';
-  var CID = 85538428, CAL = 'H3mWcnDaKup1', VINCENT = 42745153, TZ = 'Asia/Taipei', EVERY = 3 * 60e3;
+  var CID = 85538428, WCID = 91838109, CAL = 'H3mWcnDaKup1', VINCENT = 42745153, TZ = 'Asia/Taipei', EVERY = 3 * 60e3;
   var MK = function (c) { return '〔機場單 ' + c + '｜系統同步〕'; };
 
   // 金鑰自動帶入：在這台電腦打開「好好禮車婚禮派車」時，從派車系統已存好的設定讀金鑰，存進 Tampermonkey（不顯示、不用手打）
@@ -49,10 +49,10 @@
     });
   }
   function H() { return { 'X-TimeTreeA': 'web/2.1.0/zh-TW', 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': (document.querySelector('meta[name=csrf-token]') || {}).content || '' }; }
-  async function events() {
-    var since = 0, all = [];
+  async function events(cid) {
+    cid = cid || CID; var since = 0, all = [];
     for (var i = 0; i < 40; i++) {
-      var r = await fetch('/api/v1/calendar/' + CID + '/events?since=' + since, { headers: H() });
+      var r = await fetch('/api/v1/calendar/' + cid + '/events?since=' + since, { headers: H() });
       if (!r.ok) throw new Error('讀不到 TimeTree（' + r.status + '），可能被登出');
       var j = await r.json(); all = all.concat(j.events || []);
       if (!j.chunk || !(j.events || []).length) break; since = j.since;
@@ -91,6 +91,13 @@
       }
       var now = new Date(), hm = ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2);
       badge(hm + ' 已同步' + (n.add || n.upd || n.gone ? '（新增 ' + n.add + '、更新 ' + n.upd + '、已改派 ' + n.gone + '）' : '，沒有變動') + (errs.length ? '\n' + errs.join('\n') : ''), errs.length > 0);
+      // 2026-12-06 Nicole：TimeTree「好好禮車」行事曆（私人 LINE、婚顧、同業直接記的）送給系統比對，系統沒有就自動建草稿訂單
+      try {
+        var today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
+        var wl = (await events(WCID)).map(function (e) { return { id: e.id, d: day(e.start_at), t: e.title || '', n: (e.note || '').slice(0, 1500), c: e.created_at || 0 }; }).filter(function (e) { return e.d >= today; });
+        var wr = await bot({ action: 'ttWedPut', events: wl });
+        if (wr && wr.ok) badge(hm + ' 已同步' + (n.add || n.upd || n.gone ? '（新增 ' + n.add + '、更新 ' + n.upd + '、已改派 ' + n.gone + '）' : '，沒有變動') + '\n好好禮車行事曆 ' + wr.n + ' 筆已送系統比對' + (errs.length ? '\n' + errs.join('\n') : ''), errs.length > 0);
+      } catch (e2) { badge('好好禮車行事曆送系統失敗：' + (e2.message || e2), true); }
     } catch (e) { badge(String(e.message || e), true); }
     finally { busy = false; }
   }
@@ -181,6 +188,7 @@
     }
     setTimeout(scan, 5000); setInterval(scan, EVERY); setInterval(pendScan, 8000);
   }
-  if (location.pathname.indexOf('/calendars/' + CAL) !== 0) { badge('這個分頁要停在 2768 行事曆才會同步'); return; }
+  // 1.5：停在 TimeTree 任何行事曆畫面都會同步（之前停在「日」檢視就不會跑）
+  if (location.pathname.indexOf('/calendars') !== 0) { badge('這個分頁要停在 TimeTree 行事曆才會同步'); return; }
   setTimeout(run, 4000); setInterval(run, EVERY);
 })();
