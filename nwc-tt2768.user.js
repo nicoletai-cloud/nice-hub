@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         好好禮車｜TimeTree 2768 自動同步（Vincent 機場單）＋官方帳號人工回覆偵測
 // @namespace    https://nicoletai-cloud.github.io/
-// @version      1.3
+// @version      1.4
 // @description  開著 TimeTree 2768 分頁，每 3 分鐘向好好禮車系統拿「Vincent 已確認接案」的機場／接送／包車趟次，自動新增或更新到 2768；改派或取消的會標成【已改派】（不刪除）。
 // @match        https://timetreeapp.com/*
 // @match        https://chat.line.biz/*
@@ -147,7 +147,39 @@
       } catch (e) { lb(String(e.message || e), true); }
       finally { busy2 = false; }
     }
-    setTimeout(scan, 5000); setInterval(scan, EVERY);
+    // 2026-12-06 Nicole：機器人要接話前會先問「這位客人剛剛有沒有被真人回過」→ 每 8 秒看一次，有待查的客人就立刻查他的對話回報
+    var busy3 = false;
+    async function pendScan() {
+      if (busy3 || busy2) return; busy3 = true;
+      try {
+        if (!GM_getValue('key', '')) return;
+        var m = location.pathname.match(/^\/(U[0-9a-f]{32})/); if (!m) return;
+        var bid = m[1], P = await bot({ action: 'oaPend' });
+        var pl = (P && P.ok && P.list) || []; if (!pl.length) return;
+        var nm = function (t) { return String(t || '').replace(/\s+/g, '').toLowerCase(); }, chats = null, list = [];
+        for (var i = 0; i < pl.length; i++) {
+          var w = pl[i], cid = w.chat;
+          if (!cid) {
+            if (!chats) { var rl = await fetch('/api/v2/bots/' + bid + '/chats?folderType=ALL&limit=25', { headers: { accept: 'application/json' }, credentials: 'same-origin' }); chats = rl.ok ? ((await rl.json()).list || []) : []; }
+            var c = chats.filter(function (x) { return x.profile && nm(x.profile.name) && nm(x.profile.name) === nm(w.name); });
+            if (c.length > 1) c = c.filter(function (x) { return Math.abs((+x.lastReceivedAt || 0) - (+w.last || 0)) < 15 * 60e3; });
+            if (c.length === 1) cid = c[0].chatId;
+          }
+          if (!cid) continue;
+          var r = await fetch('/api/v3/bots/' + bid + '/chats/' + cid + '/messages', { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+          if (!r.ok) continue;
+          var ev = ((await r.json()).list) || [], hu = 0, cu = 0;
+          ev.forEach(function (e) {
+            if (e.type === 'message' && e.timestamp > cu) cu = e.timestamp;
+            if (e.type === 'messageSent' && e.sendId && e.bizId && !/^__/.test(String(e.bizId)) && e.timestamp > hu) hu = e.timestamp;
+          });
+          list.push({ uid: w.uid, chat: cid, humanAt: hu, custAt: cu });
+        }
+        await bot({ action: 'oaHuman', list: list.filter(function (x) { return x.humanAt; }), pend: 1 });
+      } catch (e) { console.warn('pendScan', e); }
+      finally { busy3 = false; }
+    }
+    setTimeout(scan, 5000); setInterval(scan, EVERY); setInterval(pendScan, 8000);
   }
   if (location.pathname.indexOf('/calendars/' + CAL) !== 0) { badge('這個分頁要停在 2768 行事曆才會同步'); return; }
   setTimeout(run, 4000); setInterval(run, EVERY);
