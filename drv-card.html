@@ -69,7 +69,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
 <div class="wrap">
   <div class="brand">好好禮車 司機回報平台</div>
   <h1 id="title">填寫車卡</h1>
-  <p class="lead" id="lead">填好按送出就完成綁定，之後接單不用再填資料。</p>
+  <p class="lead" id="lead">填好按送出就完成綁定，之後接單不用再填資料。證件照片現在沒有也可以先送出，之後再補。</p>
   <div class="note warn" id="ownLine" style="margin:0 0 16px">⚠️ 請用<b>駕駛本人</b>的 LINE 開啟並填寫。<br>這個 LINE 會綁定成司機帳號，之後的派車通知都會傳到這裡，請不要用家人或車行的 LINE 代填。</div>
 
   <div class="state" id="loading">讀取中…</div>
@@ -95,7 +95,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       <div class="err" id="e-area"></div>
     </div>
     <div class="field" id="sec-licF">
-      <label>上傳駕照<small>正面一張，手機直接拍照即可</small></label>
+      <label>上傳駕照<small>正面一張，手機直接拍照即可；現在沒有可以先送出，之後再補</small></label>
       <div class="drow" data-k="licF"></div>
     </div>
     <div class="part">第二部分　車輛資料</div>
@@ -132,11 +132,11 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       <div class="err" id="e-seats"></div>
     </div>
     <div class="field" id="sec-regF">
-      <label>上傳行照<small>內頁一張</small></label>
+      <label>上傳行照<small>內頁一張；現在沒有可以先送出，之後再補</small></label>
       <div class="drow" data-k="regF"></div>
     </div>
     <div class="field" id="sec-ins">
-      <label>上傳保險單<small>需包含強制險及任意險</small></label>
+      <label>上傳保險單<small>需包含強制險及任意險，照片或 PDF；可以之後再補</small></label>
       <div class="dmulti" data-k="ins"></div>
     </div>
     <div class="field" id="sec-car">
@@ -335,7 +335,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     });
     var miss = missList();
     $('docBanner').hidden = !miss.length || $('f').hidden;
-    if (miss.length) $('docBanner').innerHTML = '📄 還有證件沒上傳：<b>' + miss.join('、') + '</b><br><small>點這裡跳到要補的地方，補齊後才能正常接單</small>';
+    if (miss.length) $('docBanner').innerHTML = '📄 還有證件沒上傳：<b>' + miss.join('、') + '</b><br><small>現在沒有可以先送出，之後再從選單開車卡補上傳；點這裡跳到要補的地方</small>';
   }
   function setDocs(j){ if (j && j.files) dFiles = j.files; if (j && j.docs) docsOk = !!j.docs.ok; renderDocs(); }
   function shrink(file){
@@ -411,7 +411,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
             $('doneTitle').textContent = wasBound ? '車卡已更新' : '綁定完成';
             $('doneMsg').textContent = (wasBound ? '資料已更新，謝謝！' : '之後接單不用再填資料。\n車子或電話有變，再從選單開車卡修改就好。') +
               (upErr ? '\n\n⚠️ 有證件沒傳成功：' + upErr : '') +
-              (miss.length ? '\n\n📄 還缺：' + miss.join('、') + '\n請補上傳，補齊後才能正常接單。' : '\n\n✅ 證件都齊了，謝謝！');
+              (miss.length ? '\n\n📄 還缺：' + miss.join('、') + '\n手邊有檔案時，再從選單開車卡補上傳就好。' : '\n\n✅ 證件都齊了，謝謝！');
             $('backDocs').hidden = !miss.length && !upErr;
             try { if (liff.isInClient()) liff.sendMessages([{ type: 'text', text: wasBound ? '✅ 資料已用表單更新' : '✅ 資料已用表單送出' }]).catch(function(){}); } catch (x) {}
           });
