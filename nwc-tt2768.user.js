@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         好好禮車｜TimeTree 2768 自動同步（Vincent 機場單）＋官方帳號人工回覆偵測
 // @namespace    https://nicoletai-cloud.github.io/
-// @version      1.5
+// @version      1.6
 // @description  開著 TimeTree 2768 分頁，每 3 分鐘向好好禮車系統拿「Vincent 已確認接案」的機場／接送／包車趟次，自動新增或更新到 2768；改派或取消的會標成【已改派】（不刪除）。1.5：順便把 TimeTree「好好禮車」行事曆未來的單送給系統，系統沒有的自動建草稿訂單。
 // @match        https://timetreeapp.com/*
 // @match        https://chat.line.biz/*
@@ -127,8 +127,9 @@
         }
         var nm = function (t) { return String(t || '').replace(/\s+/g, '').toLowerCase(); };
         var pairs = [];
-        info.slice(0, 40).forEach(function (w) {
-          var cid = w.chat;
+        // 1.6 (2026-12-07)：不再只看前 40 位；後台聊天 ID 其實就是 LINE userId，先直接用，對不到才用名字比對
+        info.slice(0, 120).forEach(function (w) {
+          var cid = w.chat || (/^U[0-9a-f]{32}$/.test(String(w.uid || '')) ? w.uid : '');
           if (!cid) {
             var c = chats.filter(function (x) { return x.profile && nm(x.profile.name) && nm(x.profile.name) === nm(w.name); });
             if (c.length > 1 && w.last) c = c.filter(function (x) { return Math.abs((+x.lastReceivedAt || 0) - w.last) < 15 * 60e3; });
