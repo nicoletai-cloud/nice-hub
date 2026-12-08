@@ -230,6 +230,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       <div class="chips" data-pick="radios" data-opts="0|1|2|3|4|5|6|7|8|9|10"></div>
     </div>
     <div class="note warn" id="srvErr" hidden></div>
+    <div class="note warn" id="goNote" style="margin:0 0 10px">⚠️ 填好一定要按下面「送出車卡」才算完成綁定。只上傳照片、沒按送出，資料不會存。</div>
     <button type="submit" class="go" id="go">送出車卡</button>
     <p class="tnote">資料只用在禮車派車安排，不會公開。</p>
   </form>
@@ -509,7 +510,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
         if (!j || !j.ok) throw new Error((j && j.error) || '送出失敗，請再試一次');
         if (!j.done){ $('srvErr').hidden = false; $('srvErr').textContent = j.msg || '資料有誤，請檢查後再送出'; return; }
         cars = j.cars || cars; var kind = j.isNew ? 'new' : j.isNewCar ? 'car' : 'upd';
-        bound = true; $('name').readOnly = true; $('title').textContent = '更新禮車車卡';
+        bound = true; $('goNote').hidden = true; $('name').readOnly = true; $('title').textContent = '更新禮車車卡';
         $('f').hidden = true; $('done').hidden = false; $('ownLine').hidden = true;
         $('doneTitle').textContent = kind === 'new' ? '綁定完成' : kind === 'car' ? '已增加支援車輛' : '車卡已更新';
         $('doneMsg').textContent = kind === 'new' ? '謝謝！之後派車不用再填資料。\n有第二台車的話，按下面「增加支援車輛」。\n車子或電話有變，再打開這個表單修改就好。' : kind === 'car' ? '謝謝！這台車已經加進你的車卡。' : '資料已更新，謝謝！';
@@ -541,7 +542,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   }).then(function(j){
     if (j === null) return;
     if (!j || !j.ok) throw new Error((j && j.error) || '讀取失敗，請關掉後重新開啟');
-    bound = !!j.bound; cars = j.cars || [];
+    bound = !!j.bound; cars = j.cars || []; $('goNote').hidden = bound;
     var pp = j.person;
     if (pp){
       ['name','phone','emName','emPhone','emRel'].forEach(function(k){ $(k).value = pp[k] || ''; if ($(k)._sync) $(k)._sync(); });
