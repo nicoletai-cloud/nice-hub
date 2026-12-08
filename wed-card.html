@@ -76,6 +76,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   <h1 id="title">填寫禮車車卡</h1>
   <p class="lead" id="lead">填好按送出就完成綁定，之後派車不用再填資料。</p>
   <button type="button" class="go ghost" id="topAdd" hidden style="margin:0 0 18px">＋ 增加支援車輛</button>
+  <div class="note ok" id="prepNote" style="margin:0 0 16px">📋 填單之前請先預備：駕照正面 / 行照內頁 / 保險單 (含強制險及任意險) / 匯款帳號</div>
   <div class="note warn" id="ownLine" style="margin:0 0 16px">⚠️ 請用<b>駕駛本人</b>的 LINE 開啟並填寫。<br>這個 LINE 會綁定成司機帳號，之後的派車通知都會傳到這裡，請不要用家人或車行的 LINE 代填。</div>
 
   <div class="state" id="loading">讀取中…</div>
@@ -542,7 +543,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   }).then(function(j){
     if (j === null) return;
     if (!j || !j.ok) throw new Error((j && j.error) || '讀取失敗，請關掉後重新開啟');
-    bound = !!j.bound; cars = j.cars || []; $('goNote').hidden = bound;
+    bound = !!j.bound; cars = j.cars || []; $('goNote').hidden = bound; $('prepNote').hidden = bound;
     var pp = j.person;
     if (pp){
       ['name','phone','emName','emPhone','emRel'].forEach(function(k){ $(k).value = pp[k] || ''; if ($(k)._sync) $(k)._sync(); });

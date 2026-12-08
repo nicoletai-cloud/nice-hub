@@ -71,6 +71,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   <div class="brand">好好禮車 司機回報平台</div>
   <h1 id="title">填寫車卡</h1>
   <p class="lead" id="lead">填好按送出就完成綁定，之後接單不用再填資料。證件照片現在沒有也可以先送出，之後再補。</p>
+  <div class="note ok" id="prepNote" style="margin:0 0 16px">📋 填單之前請先預備：駕照正面 / 行照內頁 / 保險單 (含強制險及任意險) / 匯款帳號</div>
   <div class="note warn" id="ownLine" style="margin:0 0 16px">⚠️ 請用<b>駕駛本人</b>的 LINE 開啟並填寫。<br>這個 LINE 會綁定成司機帳號，之後的派車通知都會傳到這裡，請不要用家人或車行的 LINE 代填。</div>
 
   <div class="state" id="loading">讀取中…</div>
@@ -443,7 +444,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   }).then(function(j){
     if (j === null) return;
     if (!j || !j.ok) throw new Error((j && j.error) || '讀取失敗，請關掉後重新開啟');
-    bound = !!j.bound; $('goNote').hidden = bound;
+    bound = !!j.bound; $('goNote').hidden = bound; $('prepNote').hidden = bound;
     if (bound && j.card){
       $('title').textContent = '更新車卡';
       $('lead').textContent = '確認或修改下面的資料，改好按送出。';
