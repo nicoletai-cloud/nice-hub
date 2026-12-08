@@ -46,6 +46,7 @@ button.go:disabled{opacity:.6}
 .drow .st.ok,.ditem .st.ok{color:var(--ok)}
 .pick{font:inherit;font-size:15px;border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:6px 14px;min-height:38px;cursor:pointer;white-space:nowrap}
 .pick:disabled{opacity:.5}
+.later{font:inherit;font-size:14px;border:1px dashed var(--line);color:var(--muted);background:transparent;border-radius:999px;padding:6px 12px;min-height:38px;cursor:pointer;white-space:nowrap}
 .del{font:inherit;font-size:14px;border:0;background:transparent;color:var(--warn);cursor:pointer;padding:6px}
 .dist{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:var(--surface)}
 .dist b{display:block;margin-bottom:6px;font-size:15px}
@@ -143,17 +144,17 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       <label>車輛外觀照片<small>選填，看得到車頭和車牌</small></label>
       <div class="dmulti" data-k="car"></div>
     </div>
-    <div class="part">第三部分　匯款帳號<small>車資匯款用，只有好好禮車看得到</small></div>
+    <div class="part">第三部分　匯款帳號<small>車資匯款用，只有好好禮車看得到；選填，現在沒有可以先送出，之後再補</small></div>
     <div class="field">
       <label for="bankCode">銀行代碼<small>3 碼，例：822</small></label>
-      <input id="bankCode" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="例：822" required>
+      <input id="bankCode" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="例：822">
       <div class="hint" id="bankName"></div>
       <input type="hidden" id="bank">
       <div class="err" id="e-bankCode"></div>
     </div>
     <div class="field">
       <label for="acct">帳號</label>
-      <input id="acct" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="只填數字" required>
+      <input id="acct" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="只填數字">
       <div class="err" id="e-acct"></div>
     </div>
     <div class="field">
@@ -163,6 +164,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     </div>
     <div class="note warn" id="dErr" hidden></div>
     <div class="note warn" id="srvErr" hidden></div>
+    <div class="note warn" id="goNote" style="margin:0 0 10px">⚠️ 填好一定要按下面「送出車卡」才算完成綁定。只上傳照片、沒按送出，資料不會存。</div>
     <button type="submit" class="go" id="go">送出車卡</button>
     <p class="tnote">證件只存在好好禮車的雲端資料夾，只用來確認合法接案。</p>
   </form>
@@ -289,8 +291,9 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     if (!val('car')) errs.car = modelPick === '其他' || !(MODEL_OPTS[brand] || []).length ? '請填車款' : '請選車款';
     if (!val('color')) errs.color = '請選或填車色';
     if (!/^([2-9]|1[0-9])$/.test(val('seats'))) errs.seats = '請填 2～19 的數字';
-    if (!/^\d{3}$/.test(val('bankCode'))) errs.bankCode = '請填 3 碼銀行代碼（例：822）';
-    if (!/^\d{10,16}$/.test(val('acct').replace(/[\s-]/g, ''))) errs.acct = '帳號請填 10～16 位數字';
+    /* 2026-12-08 Nicole：匯款帳號改選填，有填才檢查格式 */
+    if (val('bankCode') && !/^\d{3}$/.test(val('bankCode'))) errs.bankCode = '請填 3 碼銀行代碼（例：822）';
+    if (val('acct') && !/^\d{10,16}$/.test(val('acct').replace(/[\s-]/g, ''))) errs.acct = '帳號請填 10～16 位數字';
     FIELDS.forEach(function(k){
       $(k).classList.toggle('bad', !!errs[k]); $('e-' + k).textContent = errs[k] || '';
     });
@@ -320,18 +323,24 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   var dFiles = {}, pend = { licF: [], regF: [], ins: [], car: [] }, dBusy = false, docsOk = false;
   function md(t){ var d = new Date(+t); return (d.getMonth() + 1) + '/' + d.getDate(); }
   function pickBtn(k, label){ return '<label class="pick"><input type="file" accept="image/*,application/pdf" data-up="' + k + '" hidden>' + label + '</label>'; }
+  /* 2026-12-08 Nicole：證件／照片可以選「稍後上傳」，先送出資料，之後再從選單開車卡補 */
+  var LATER = {};
+  function laterRow(k){ return '<span class="lb">' + DK[k] + '</span><span class="st">稍後上傳，先送出資料</span><button type="button" class="later" data-later="' + k + '">改成現在上傳</button>'; }
+  function laterBtn(k){ return '<button type="button" class="later" data-later="' + k + '">稍後上傳</button>'; }
+  document.addEventListener('click', function(e){ var b = e.target.closest && e.target.closest('[data-later]'); if (!b) return; var k = b.getAttribute('data-later'); LATER[k] = !LATER[k]; renderDocs(); });
   function cnt(k){ return (dFiles[k] || []).length + pend[k].length; }
   function missList(){ return NEED.filter(function(k){ return !cnt(k); }).map(function(k){ return DK[k]; }); }
   function renderDocs(){
     document.querySelectorAll('.drow').forEach(function(el){
       var k = el.getAttribute('data-k'), f = (dFiles[k] || [])[0], p = pend[k][0];
-      el.innerHTML = '<span class="lb">' + DK[k] + '</span>' + (p ? '<span class="st pend">✓ 已選，送出時上傳</span>' : '<span class="st' + (f ? ' ok' : '') + '">' + (f ? '✓ 已上傳 ' + md(f.at) : '未上傳') + '</span>') + pickBtn(k, f || p ? '重新選' : '拍照／選檔');
+      if (LATER[k] && !f && !p){ el.innerHTML = laterRow(k); return; }
+      el.innerHTML = '<span class="lb">' + DK[k] + '</span>' + (p ? '<span class="st pend">✓ 已選，送出時上傳</span>' : '<span class="st' + (f ? ' ok' : '') + '">' + (f ? '✓ 已上傳 ' + md(f.at) : '未上傳') + '</span>') + pickBtn(k, f || p ? '重新選' : '拍照／選檔') + (f || p ? '' : laterBtn(k));
     });
     document.querySelectorAll('.dmulti').forEach(function(el){
       var k = el.getAttribute('data-k'), L = dFiles[k] || [], P = pend[k], n = L.length + P.length;
       el.innerHTML = L.map(function(f, i){ return '<div class="ditem"><span class="lb">' + DK[k] + ' ' + (i + 1) + '</span><span class="st ok">✓ ' + md(f.at) + '</span><button type="button" class="del" data-del="' + k + '|' + f.id + '">刪除</button></div>'; }).join('') +
         P.map(function(f, i){ return '<div class="ditem"><span class="lb">' + DK[k] + ' ' + (L.length + i + 1) + '</span><span class="st pend">已選，送出時上傳</span><button type="button" class="del" data-pdel="' + k + '|' + i + '">移除</button></div>'; }).join('') +
-        (n < DMAX[k] ? '<div class="ditem"><span class="lb">' + (n ? '再加一個' : DK[k]) + '</span><span class="st">' + n + ' / ' + DMAX[k] + '</span>' + pickBtn(k, '拍照／選檔') + '</div>' : '');
+        (n < DMAX[k] ? '<div class="ditem">' + (LATER[k] && !n ? laterRow(k) : '<span class="lb">' + (n ? '再加一個' : DK[k]) + '</span><span class="st">' + n + ' / ' + DMAX[k] + '</span>' + pickBtn(k, '拍照／選檔') + (n ? '' : laterBtn(k))) + '</div>' : '');
     });
     var miss = missList();
     $('docBanner').hidden = !miss.length || $('f').hidden;
@@ -398,7 +407,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       .then(function(j){
         if (!j || !j.ok) throw new Error((j && j.error) || '送出失敗，請再試一次');
         if (!j.done){ $('srvErr').hidden = false; $('srvErr').textContent = (j.msg || '資料有誤，請檢查後再送出').split('\n')[0]; return; }
-        bound = true;
+        bound = true; $('goNote').hidden = true;
         // 暫存的證件依序上傳
         var jobs = []; NEED.concat(['car']).forEach(function(k){ pend[k].forEach(function(f){ jobs.push([k, f]); }); });
         var upErr = '', chain = Promise.resolve();
@@ -434,7 +443,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   }).then(function(j){
     if (j === null) return;
     if (!j || !j.ok) throw new Error((j && j.error) || '讀取失敗，請關掉後重新開啟');
-    bound = !!j.bound;
+    bound = !!j.bound; $('goNote').hidden = bound;
     if (bound && j.card){
       $('title').textContent = '更新車卡';
       $('lead').textContent = '確認或修改下面的資料，改好按送出。';
