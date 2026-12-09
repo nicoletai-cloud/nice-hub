@@ -167,7 +167,7 @@ a{color:var(--accent)}
   function wedFlags(r){
     var f={miss:false,bad:false,soon:false,deco:/車頭彩/.test(r.tools||'')};
     (r.cars||[]).forEach(function(c){ if(!c.photos||!c.ins) f.miss=true; wedIns(c).forEach(function(v){ if(expBad(v)) f.bad=true; if(expSoon(v)) f.soon=true; if(c.ins&&!isDate(v)) f.miss=true; }); });
-    if(f.deco&&!r.deco) f.miss=true;
+    if(f.deco&&!r.deco&&!/鄭淞秦/.test(r.name||'')) f.miss=true;   // 2026-12-09 Nicole：鄭淞秦不用上傳車頭彩照片
     return f;
   }
   function wedText(r){return [r.name,r.phone,r.area,r.serve,(r.cars||[]).map(function(c){return [c.brand,c.model,c.plate,c.color].join(' ')}).join(' ')].join(' ').toLowerCase()}
