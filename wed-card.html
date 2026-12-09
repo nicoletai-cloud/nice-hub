@@ -375,7 +375,8 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     if (ins.length) $('e-ins').textContent = '';
   }
   function curCar(){ return cars.filter(function(c){ return c.cid === cid; })[0] || null; }
-  function decoNeed(){ return !!(PICK.tools && PICK.tools.indexOf('車頭彩') >= 0); }
+  var DECO_SKIP = ['鄭淞秦'];   // 2026-12-09 Nicole：這些司機不用上傳車頭彩照片，不列待補
+  function decoNeed(){ var n = ($('name') && $('name').value || '').replace(/\s/g, ''); return !!(PICK.tools && PICK.tools.indexOf('車頭彩') >= 0) && !DECO_SKIP.some(function(x){ return n.indexOf(x) >= 0; }); }
   function renderDeco(){
     var f = $('decoField'); if (!f) return; var d = deco || [];
     f.hidden = !decoNeed();
