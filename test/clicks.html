@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>按鈕點擊次數｜好好禮車</title>
+<!-- 2026-12-11 Nicole：記錄一兩週各按鈕的點擊次數，找出不常用的按鈕。資料只在這支手機的瀏覽器裡。 -->
+<style>
+:root{--bg:#faf6f2;--surface:#fff;--line:#e8dccf;--ink:#3a2e26;--sub:#8a7a6c;--gold:#a9793b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:640px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:20px;margin:4px 0 6px}
+.meta{color:var(--sub);font-size:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+button,a.back{font:inherit;font-size:15px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);text-decoration:none;cursor:pointer}
+button.primary{background:var(--gold);border-color:var(--gold);color:#fff}
+button:active,a.back:active{opacity:.6}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1;padding:8px 6px}
+.tabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.it{display:flex;align-items:center;gap:10px;padding:9px 12px;border-top:1px solid var(--line)}
+.it:first-child{border-top:0}
+.it .n{min-width:3.2em;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.it .l{flex:1;min-width:0;word-break:break-all}
+.it .x{display:block;color:var(--sub);font-size:12px}
+.it.zero .n,.it.zero .l{color:var(--sub)}
+.sec{font-size:14px;color:var(--sub);margin:14px 2px 6px}
+.empty{padding:16px;color:var(--sub)}
+#msg{font-size:14px;color:var(--gold);min-height:1.4em}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="ttl">按鈕點擊次數</h1>
+  <div class="meta" id="meta"></div>
+  <div class="row">
+    <button type="button" class="primary" id="copy">複製結果</button>
+    <button type="button" id="reset">清除重新開始</button>
+    <a class="back" id="back" href="./">回主畫面</a>
+  </div>
+  <div id="msg"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"></div>
+</div>
+<script>
+(function(){
+  var TEST = /\/test\//.test(location.pathname);
+  var KEY = TEST ? 'nwc_clicks_test' : 'nwc_clicks';
+  var APPS = [['wed','結婚禮車'],['air','機場接送'],['hub','主畫面']];
+  var cur = 'wed', $ = function(id){ return document.getElementById(id); };
+  if (TEST) $('ttl').textContent = '按鈕點擊次數（測試站）';
+  function data(){ try { var o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.items) return o; } catch(e){} return null; }
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function rows(o, a){
+    var r = [];
+    for (var k in o.items){ var it = o.items[k]; if (it.a === a) r.push(it); }
+    r.sort(function(p, q){ return q.c - p.c || String(p.l).localeCompare(String(q.l), 'zh-Hant'); });
+    return r;
+  }
+  function days(o){ var t = Date.parse(o.since); return isNaN(t) ? 0 : Math.max(1, Math.ceil((Date.now() - t) / 86400000)); }
+  function fmt(iso){ var t = new Date(iso); return isNaN(t) ? '' : (t.getMonth() + 1) + '/' + t.getDate(); }
+  function render(){
+    var o = data();
+    $('tabs').innerHTML = APPS.map(function(x){ return '<button type="button" data-a="' + x[0] + '" class="' + (x[0] === cur ? 'on' : '') + '">' + x[1] + '</button>'; }).join('');
+    if (!o){ $('meta').textContent = '還沒有記錄。打開三個系統照常使用，這裡就會開始累積。'; $('list').innerHTML = ''; return; }
+    var all = 0; for (var k in o.items) all += o.items[k].c;
+    $('meta').textContent = '從 ' + fmt(o.since) + ' 開始記錄，第 ' + days(o) + ' 天，總共按了 ' + all + ' 次';
+    var r = rows(o, cur), used = r.filter(function(x){ return x.c > 0; }), zero = r.filter(function(x){ return !x.c; });
+    var one = function(x){ return '<div class="it' + (x.c ? '' : ' zero') + '"><span class="n">' + x.c + '</span><span class="l">' + esc(x.l) + (x.x ? '<span class="x">' + esc(x.x) + '</span>' : '') + '</span></div>'; };
+    $('list').innerHTML =
+      '<div class="sec">有按過（' + used.length + '）</div><div class="box">' + (used.length ? used.map(one).join('') : '<div class="empty">還沒有</div>') + '</div>' +
+      '<div class="sec">還沒按過（' + zero.length + '）</div><div class="box">' + (zero.length ? zero.map(one).join('') : '<div class="empty">沒有</div>') + '</div>';
+  }
+  $('tabs').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; cur = b.getAttribute('data-a'); render(); });
+  $('copy').addEventListener('click', function(){
+    var o = data(); if (!o){ $('msg').textContent = '還沒有記錄可以複製'; return; }
+    var out = ['好好禮車按鈕點擊次數' + (TEST ? '（測試站）' : '') + '，' + fmt(o.since) + ' 起共 ' + days(o) + ' 天'];
+    APPS.forEach(function(x){ out.push('', '[' + x[1] + ']'); rows(o, x[0]).forEach(function(it){ out.push(it.c + ' | ' + it.l + (it.x ? ' | ' + it.x : '')); }); });
+    var txt = out.join('\n');
+    var ok = function(){ $('msg').textContent = '已複製，可以直接貼給 Claude'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, function(){ fallback(txt); ok(); });
+    else { fallback(txt); ok(); }
+  });
+  function fallback(txt){ var t = document.createElement('textarea'); t.value = txt; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch(e){} t.remove(); }
+  $('reset').addEventListener('click', function(){
+    if (!confirm('確定要清除所有點擊記錄、從今天重新開始嗎？')) return;
+    try { localStorage.removeItem(KEY); } catch(e){}
+    $('msg').textContent = '已清除，打開三個系統後會重新開始記錄'; render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
