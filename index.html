@@ -197,6 +197,123 @@ nav.pages a.ext:hover{border-color:var(--accent);color:var(--accent)}
 @media (max-width:520px){.todo .sum{gap:8px}.todo .sum a{padding:10px}.todo .sum a .n{font-size:1.45rem}}
 </style>
 <style id="nwcDuoZoom">/* 2026-11-12 Nicole：iPhone Duo 等窄螢幕字太大、版面看不到 → 整體縮小，字體大小接近官方 LINE */@media screen and (max-width:1000px){html{zoom:.78}}</style>
+<style id="nwcUxCss">/* 2026-12-11 Nicole：按鈕互動要像一般網站（按下去有回饋、等待時有轉圈、不會連按兩次、輸入框不會把畫面放大） */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"],summary,.nwc-tb a,.nwc-hub,.top-links a){-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"]){transition:transform .08s ease,filter .08s ease,opacity .12s ease}
+:is(button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,.seg>*,[role="button"],input[type="button"],input[type="submit"]):not(:disabled):active,.nwc-press{transform:scale(.96);filter:brightness(.9)}
+:is(.nwc-tb a,.nwc-hub,.top-links a,summary,.list-row,.kw-results button,.cust-results button):active{opacity:.6}
+button:disabled,.btn:disabled{cursor:default}
+.nwc-busy{pointer-events:none!important;opacity:.7}
+.nwc-busy::after{content:"";display:inline-block;width:.85em;height:.85em;margin-left:.45em;vertical-align:-.1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:nwcUxSpin .7s linear infinite;box-sizing:border-box}
+@keyframes nwcUxSpin{to{transform:rotate(360deg)}}
+#nwcUxBar{position:fixed;left:0;right:0;top:0;height:3px;z-index:100000;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}
+#nwcUxBar.on{opacity:1}
+#nwcUxBar::before{content:"";position:absolute;top:0;bottom:0;left:-40%;width:40%;background:#A9793B;animation:nwcUxBar 1.1s ease-in-out infinite}
+@keyframes nwcUxBar{to{left:100%}}
+#nwcUxTip{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:100000;background:rgba(43,36,28,.92);color:#fff;font:500 15px/1.4 "Noto Sans TC","PingFang TC",system-ui,sans-serif;padding:8px 16px;border-radius:999px;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#nwcUxTip.on{opacity:1}
+</style>
+<script id="nwcUxJs">/* 2026-12-11 Nicole：按鈕互動要像一般網站 */
+(function(){
+  if (window.nwcUx) return; window.nwcUx = 1;
+  var d = document;
+  /* iPhone 要有 touchstart 才會顯示「按下去」的樣子 */
+  d.addEventListener('touchstart', function(){}, {passive:true});
+
+  /* iPhone 點輸入框時不要自動把整頁放大（雙指縮放照常可以用） */
+  try {
+    var vp = d.querySelector('meta[name="viewport"]');
+    if (vp && /iPhone|iPad|iPod/.test(navigator.userAgent) && !/maximum-scale/.test(vp.content)) vp.content += ',maximum-scale=1';
+  } catch(e){}
+
+  var SEL = 'button,.btn,.chip,.tab-btn,.add-btn,.lang-btn,.doc-mode-btn,.btn-file,.dpc,[role="button"],input[type="button"],input[type="submit"]';
+  var bar, tip, tipT, barN = 0, barT;
+  function el(id){ var e = d.getElementById(id); if (!e){ e = d.createElement('div'); e.id = id; (d.body || d.documentElement).appendChild(e); } return e; }
+  function barOn(){ barN++; clearTimeout(barT); barT = setTimeout(function(){ if (barN > 0) el('nwcUxBar').classList.add('on'); }, 120); }
+  function barOff(){ barN = Math.max(0, barN - 1); if (!barN){ clearTimeout(barT); var b = d.getElementById('nwcUxBar'); if (b) b.classList.remove('on'); } }
+  function tipOn(t){ tip = el('nwcUxTip'); tip.textContent = t; tip.classList.add('on'); }
+  function tipOff(){ var t = d.getElementById('nwcUxTip'); if (t) t.classList.remove('on'); }
+
+  /* 按鈕觸發的網路動作：按鈕顯示轉圈、不能再按；上方出現進度條；超過 4 秒提示還在處理 */
+  var cur = null, curT = 0, pend = new Map(), tail = null, tailT = 0;
+  function busy(btn, p){
+    var n = (pend.get(btn) || 0) + 1; pend.set(btn, n);
+    if (btn.matches && btn.matches(SEL) && btn.tagName !== 'SELECT') btn.classList.add('nwc-busy');
+    btn.setAttribute('aria-busy', 'true');
+    barOn();
+    clearTimeout(tipT); tipT = setTimeout(function(){ if (pend.size) tipOn('處理中，請稍候⋯'); }, 4000);
+    var done = function(){
+      barOff();
+      var m = (pend.get(btn) || 1) - 1;
+      if (m > 0){ pend.set(btn, m); return; }
+      pend.delete(btn); tail = btn; tailT = Date.now();
+      setTimeout(function(){ if (!pend.has(btn)){ btn.classList.remove('nwc-busy'); btn.removeAttribute('aria-busy'); } }, 150);
+      if (!pend.size){ clearTimeout(tipT); tipOff(); }
+    };
+    var fin = false, once = function(){ if (fin) return; fin = true; done(); };
+    p.then(once, once);
+    setTimeout(once, 100000); /* 最多鎖 100 秒，避免卡住 */
+  }
+  var of = window.fetch;
+  if (of){
+    window.fetch = function(){
+      var p = of.apply(window, arguments);
+      try {
+        var b = cur || (tail && !pend.has(tail) && Date.now() - tailT < 150 ? tail : null);
+        if (b && b.isConnected !== false) busy(b, p);
+      } catch(e){}
+      return p;
+    };
+  }
+  d.addEventListener('click', function(e){
+    var t = e.target && e.target.closest && e.target.closest(SEL);
+    if (!t) return;
+    /* 還在處理中的按鈕不能再按（避免重複送出） */
+    if (pend.has(t)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    cur = t; clearTimeout(curT); curT = setTimeout(function(){ if (cur === t) cur = null; }, 0);
+  }, true);
+  d.addEventListener('change', function(e){
+    var t = e.target; if (!t || t.tagName !== 'SELECT') return;
+    cur = t; clearTimeout(curT); curT = setTimeout(function(){ if (cur === t) cur = null; }, 0);
+  }, true);
+
+  /* 切換頁面（底部切換列、主畫面按鈕）：一按就有進度條，不會像沒反應 */
+  d.addEventListener('click', function(e){
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
+    var h = a.getAttribute('href') || '';
+    if (!h || h.charAt(0) === '#' || /^(javascript|tel|mailto|sms|line):/i.test(h)) return;
+    barN++; el('nwcUxBar').classList.add('on');
+    setTimeout(barOff, 8000);
+  }, true);
+  window.addEventListener('pageshow', function(){ barN = 0; var b = d.getElementById('nwcUxBar'); if (b) b.classList.remove('on'); });
+
+  /* 手機上「按過的按鈕一直亮著」：觸控裝置不套用滑鼠移過去的效果 */
+  function noHover(){
+    if (!window.matchMedia || !matchMedia('(hover: none)').matches) return;
+    var fix = function(rules){
+      for (var i = rules.length - 1; i >= 0; i--){
+        var r = rules[i];
+        try {
+          if (r.cssRules && !r.selectorText){ fix(r.cssRules); continue; }
+          if (!r.selectorText || r.selectorText.indexOf(':hover') < 0) continue;
+          var keep = r.selectorText.split(/,(?![^(]*\))/).filter(function(s){ return s.indexOf(':hover') < 0; });
+          if (!keep.length){ (r.parentRule || r.parentStyleSheet).deleteRule(i); }
+          else r.selectorText = keep.join(',');
+        } catch(e){}
+      }
+    };
+    for (var i = 0; i < d.styleSheets.length; i++){
+      var s = d.styleSheets[i];
+      if (s.ownerNode && s.ownerNode.id === 'nwcUxCss') continue;
+      try { if (!s.__nwcUx){ fix(s.cssRules); s.__nwcUx = 1; } } catch(e){}
+    }
+  }
+  if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', noHover); else noHover();
+  window.addEventListener('load', function(){ noHover(); setTimeout(noHover, 1500); });
+})();
+</script>
 </head>
 <body>
 <div class="wrap">
