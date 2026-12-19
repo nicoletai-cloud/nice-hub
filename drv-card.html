@@ -88,6 +88,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   <div class="state" id="loading">讀取中…</div>
   <div class="note warn" id="fatal" hidden></div>
 
+  <button type="button" class="go" id="toJobs" hidden style="margin:0 0 16px">🚗 接單大廳 (看可以接的單)</button>   <!-- 2026-12-19 Nicole：圖文選單已滿，入口放車卡頁最上面 -->
   <div class="note warn" id="docBanner" hidden style="margin:0 0 16px;cursor:pointer"></div>
   <form id="f" hidden novalidate>
     <div class="part">第一部分　司機資料</div>
@@ -194,6 +195,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     <div class="note warn" id="jobsWhy" hidden style="margin:0 0 16px"></div>
     <div id="jobList"></div>
     <button type="button" class="go ghost" id="jobsReload">重新整理</button>
+    <button type="button" class="go ghost" id="backCard" hidden>📝 回到車卡</button>
   </div>
 </div>
 <script>
@@ -457,7 +459,10 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   var WK = '日一二三四五六';
   function jobWhen(j){ var d = new Date(j.date + 'T12:00:00+08:00'); return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WK.charAt(d.getDay()) + ') ' + (j.t || ''); }
   function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var cardTitle = '', cardLead = '';
   function showJobs(){
+    if (!cardTitle){ cardTitle = $('title').textContent; cardLead = $('lead').textContent; }
+    $('toJobs').hidden = true; $('backCard').hidden = !bound;
     $('title').textContent = '接單大廳'; $('lead').textContent = '這裡只會出現適合你的車款、而且跟你已接的行程不衝突的單。';
     ['prepNote', 'ownLine', 'loading', 'f', 'docBanner', 'done'].forEach(function(k){ if ($(k)) $(k).hidden = true; });
     $('jobs').hidden = false;
@@ -500,6 +505,11 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       .then(function(){ jBusy = false; });
   });
   $('jobsReload').addEventListener('click', function(){ loadJobs(); });
+  $('toJobs').addEventListener('click', function(){ showJobs(); loadJobs(); window.scrollTo(0, 0); });
+  $('backCard').addEventListener('click', function(){
+    $('jobs').hidden = true; $('f').hidden = false; $('toJobs').hidden = false;
+    $('title').textContent = cardTitle; $('lead').textContent = cardLead; window.scrollTo(0, 0);
+  });
   if (DEMO && wantJobs()){ showJobs(); loadJobs(); return; }
 
   fetch(BOT + '?action=drvLiffCfg').then(function(r){ return r.json(); }).then(function(c){
@@ -528,7 +538,7 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
       $('name').readOnly = true;
       goLabel = '送出更新'; $('go').textContent = goLabel;
     }
-    $('loading').hidden = true; $('f').hidden = false; renderDocs();
+    $('loading').hidden = true; $('f').hidden = false; renderDocs(); $('toJobs').hidden = !bound;
     if (bound) loadDocs().then(function(){ if (wantDocs()) jumpMiss(); });
   }).catch(function(err){ fatal(err && err.message ? err.message : '讀取失敗，請關掉後重新開啟'); });
 })();
