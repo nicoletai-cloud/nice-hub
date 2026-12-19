@@ -62,6 +62,17 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
 .part small{display:block;font-weight:400;font-size:14px;color:var(--muted)}
 .part:first-child{border-top:0;padding-top:0;margin-top:0}
 .drow .st.pend,.ditem .st.pend{color:var(--accent)}
+.job{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+.job .when{font-weight:700;font-size:19px}
+.job .sum{margin:4px 0 2px}
+.job .meta{color:var(--muted);font-size:15px}
+.job .pay{color:var(--accent);font-weight:700;font-size:19px}
+.job .btns{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:10px}
+.job .btns button{font:inherit;font-weight:700;font-size:17px;border-radius:12px;min-height:48px;cursor:pointer}
+.job .take{color:var(--accent-ink);background:var(--accent);border:0}
+.job .pass{color:var(--muted);background:transparent;border:1px solid var(--line)}
+.job .wait{color:var(--ok);font-weight:700;margin-top:8px}
+.job .jerr{color:var(--warn);font-size:14px;margin-top:6px}
 [hidden]{display:none!important}
 </style>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
@@ -176,6 +187,13 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
     <p id="doneMsg"></p>
     <button type="button" class="go" id="backDocs" hidden>回去補上傳證件</button>
     <button type="button" class="go ghost" id="close">回到聊天室</button>
+  </div>
+  <!-- 2026-12-19 Nicole：接單大廳 (?p=jobs) -->
+  <div id="jobs" hidden>
+    <div class="note ok" id="jobsNote" style="margin:0 0 16px">按「接單」後好好禮車會確認，確認後才算接到，會再傳完整行程給你。</div>
+    <div class="note warn" id="jobsWhy" hidden style="margin:0 0 16px"></div>
+    <div id="jobList"></div>
+    <button type="button" class="go ghost" id="jobsReload">重新整理</button>
   </div>
 </div>
 <script>
@@ -432,12 +450,65 @@ button.go.ghost{background:transparent;color:var(--accent);border:1px solid var(
   $('close').addEventListener('click', function(){ try { liff.closeWindow(); } catch (x) {} });
   $('backDocs').addEventListener('click', function(){ $('done').hidden = true; $('f').hidden = false; renderDocs(); setTimeout(jumpMiss, 50); });
 
+  /* ---------- 2026-12-19 Nicole：接單大廳 (?p=jobs)：司機看符合自己的單，按「接單」= 喊單，好好禮車確認才成立 ---------- */
+  function qs(){ var q = location.search || ''; try { var st = new URLSearchParams(q).get('liff.state'); if (st) q += '&' + decodeURIComponent(st).replace(/^\?/, ''); } catch (x) {} return q; }
+  function wantJobs(){ return /(^|[?&])p=jobs\b/.test(qs()); }
+  var DEMO = /(^|[?&])demo=1\b/.test(location.search || ''), jobsData = [];
+  var WK = '日一二三四五六';
+  function jobWhen(j){ var d = new Date(j.date + 'T12:00:00+08:00'); return (d.getMonth() + 1) + '/' + d.getDate() + ' (' + WK.charAt(d.getDay()) + ') ' + (j.t || ''); }
+  function esc(v){ return String(v == null ? '' : v).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function showJobs(){
+    $('title').textContent = '接單大廳'; $('lead').textContent = '這裡只會出現適合你的車款、而且跟你已接的行程不衝突的單。';
+    ['prepNote', 'ownLine', 'loading', 'f', 'docBanner', 'done'].forEach(function(k){ if ($(k)) $(k).hidden = true; });
+    $('jobs').hidden = false;
+  }
+  function renderJobs(){
+    var L = jobsData || [];
+    $('jobList').innerHTML = L.length ? L.map(function(j){
+      return '<div class="job" data-code="' + esc(j.code) + '"><div class="when">' + esc(jobWhen(j)) + ' ' + esc(j.svc) + '</div>' +
+        '<div class="sum">' + esc(j.sum) + '</div>' +
+        '<div class="meta">' + (j.car ? '車款: ' + esc(j.car) + '　' : '') + '單號 ' + esc(j.code) + '</div>' +
+        (j.pay != null ? '<div class="pay">$' + Number(j.pay).toLocaleString('en-US') + '</div>' : '') +
+        (j.mine ? '<div class="wait">✅ 已喊單，等待好好禮車確認</div>' : '<div class="btns"><button type="button" class="take" data-take="' + esc(j.code) + '">接單</button><button type="button" class="pass" data-pass="' + esc(j.code) + '">不接</button></div>') +
+        '<div class="jerr" hidden></div></div>';
+    }).join('') : '<div class="state">目前沒有適合你的單，有新的會再通知你 🙏</div>';
+  }
+  function loadJobs(){
+    if (DEMO){ jobsData = [
+      { code: '4821', date: '2026-12-24', t: '05:30', svc: '送機', sum: '12/24 5:30am 北投光明路送機 2 人 2 大件', car: 'Model Y', pay: 1200 },
+      { code: '7310', date: '2026-12-26', t: '21:50', svc: '接機', sum: '12/26 21:50pm CI 101 接機大安信義路三段 3 人 3 大件', car: 'Model Y', pay: 1400, mine: true } ];
+      renderJobs(); return Promise.resolve(); }
+    $('jobList').innerHTML = '<div class="state">讀取中…</div>';
+    return post({ action: 'drvLiff', op: 'jobs', idToken: idToken }).then(function(j){
+      if (!j || !j.ok) throw new Error((j && j.error) || '讀取失敗，請重新整理');
+      if (!j.bound){ $('jobList').innerHTML = ''; $('jobsWhy').hidden = false; $('jobsWhy').textContent = '請先按下方選單的「綁定車卡」完成綁定 🙏'; return; }
+      $('jobsWhy').hidden = !j.why;
+      $('jobsWhy').textContent = j.why === 'docexp' ? '⚠️ 你的證件已過期，請先從車卡補上新的證件才能接單。' : j.why === 'paused' ? '目前暫時不能接單，有問題請聯絡好好禮車。' : '';
+      jobsData = j.jobs || []; renderJobs();
+    }).catch(function(err){ $('jobList').innerHTML = '<div class="note warn">' + esc(err.message || err) + '</div>'; });
+  }
+  var jBusy = false;
+  $('jobList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-take],[data-pass]'); if (!b || jBusy) return;
+    var take = b.hasAttribute('data-take'), code = b.getAttribute(take ? 'data-take' : 'data-pass'), card = b.closest('.job'), er = card.querySelector('.jerr');
+    jBusy = true; b.disabled = true; b.textContent = take ? '送出中…' : '…'; er.hidden = true;
+    var done = function(){ jobsData = jobsData.filter(function(j){ return take || j.code !== code; }).map(function(j){ return take && j.code === code ? Object.assign({}, j, { mine: true }) : j; }); renderJobs(); };
+    (DEMO ? Promise.resolve({ ok: true }) : post({ action: 'drvLiff', op: take ? 'take' : 'pass', idToken: idToken, code: code })).then(function(j){
+      if (!j || !j.ok) throw new Error((j && j.error) || '送出失敗，請再試一次');
+      done();
+    }).catch(function(err){ er.hidden = false; er.textContent = err.message || String(err); b.disabled = false; b.textContent = take ? '接單' : '不接'; })
+      .then(function(){ jBusy = false; });
+  });
+  $('jobsReload').addEventListener('click', function(){ loadJobs(); });
+  if (DEMO && wantJobs()){ showJobs(); loadJobs(); return; }
+
   fetch(BOT + '?action=drvLiffCfg').then(function(r){ return r.json(); }).then(function(c){
     if (!c || !c.liffId) throw new Error('車卡表單還沒設定完成，請回聊天室用文字格式填寫。');
     return liff.init({ liffId: c.liffId });
   }).then(function(){
     if (!liff.isLoggedIn()){ liff.login({ redirectUri: location.href }); return null; }
     idToken = liff.getIDToken() || '';
+    if (wantJobs()){ showJobs(); loadJobs(); return null; }
     return liff.getProfile().then(function(p){ disp = p.displayName || ''; }, function(){}).then(function(){
       return post({ action: 'drvLiff', op: 'load', idToken: idToken });
     });
